@@ -1,98 +1,98 @@
 ---
-- hosts: www
-  gather_facts: False
+# Standalone example: provisions a full Gogs stack (git + nginx reverse
+# proxy + mysql + gogs) on a single box. Run via box-example/provision_box.sh
+# (env-driven; REMOTE_HOST required), or directly:
+#   ansible-playbook -i <host>, -u <user> box.yml
+# The role names below are consumer-side (standalone) references — install
+# them with init_galaxy.sh first, or point ansible at this repo's roles path.
+- name: Configure gogs box
+  hosts: www
+  gather_facts: false
 
   vars:
-    - root_dir: "{{playbook_dir}}"
-    - env: prod
-    - custom_demo_domain: "{{ansible_host}}"
-    - gogs_mysql_databases:
-        - name: gogs
-          encoding: utf8
-          collation: utf8_unicode_ci
-    - gogs_mysql_users:
-        - name: gogs
-          host: "localhost"
-          password: gogs
-          priv: "gogs.*:ALL"
-
-    - gogs_custom_app_ini:
-        main:
-          APP_NAME: 'Gogs: Go Git Service'
-          RUN_USER: 'git'
-          RUN_MODE: '{{env}}'
-        repository:
-          ROOT: ''
-          SCRIPT_TYPE: 'bash'
-        server:
-          PROTOCOL: 'http'
-          DOMAIN: '{{custom_demo_domain}}'
-          ROOT_URL: '%(PROTOCOL)s://%(DOMAIN)s:%(HTTP_PORT)s/'
-          HTTP_ADDR: ''
-          HTTP_PORT: '3000'
-          SSH_PORT: '22'
-          OFFLINE_MODE: false
-          DISABLE_ROUTER_LOG: false
-#          CERT_FILE: 'custom/https/cert.pem'
-#          KEY_FILE: 'custom/https/key.pem'
-          STATIC_ROOT_PATH: ''
-          ENABLE_GZIP: false
-          LANDING_PAGE: 'home'
-        database:
-          DB_TYPE: mysql
-          HOST: 127.0.0.1:3306
-          NAME: gogs
-          USER: gogs
-          PASSWD: 'gogs'
-          SSL_MODE: 'disable'
-#          PATH: 'data/gogs.db'
-        security:  # comment to activate wizard
-          INSTALL_LOCK: true
-          SECRET_KEY: LwZQ0q4f1DYQKlZ
-
+    root_dir: "{{ playbook_dir }}"
+    env: prod
+    custom_demo_domain: "{{ ansible_host }}"
+    gogs_mysql_databases:
+      - name: gogs
+        encoding: utf8
+        collation: utf8_unicode_ci
+    gogs_mysql_users:
+      - name: gogs
+        host: "localhost"
+        password: gogs
+        priv: "gogs.*:ALL"
+    gogs_custom_app_ini:
+      main:
+        APP_NAME: 'Gogs: Go Git Service'
+        RUN_USER: 'git'
+        RUN_MODE: '{{ env }}'
+      repository:
+        ROOT: ''
+        SCRIPT_TYPE: 'bash'
+      server:
+        PROTOCOL: 'http'
+        DOMAIN: '{{ custom_demo_domain }}'
+        ROOT_URL: '%(PROTOCOL)s://%(DOMAIN)s:%(HTTP_PORT)s/'
+        HTTP_ADDR: ''
+        HTTP_PORT: '3000'
+        SSH_PORT: '22'
+        OFFLINE_MODE: false
+        DISABLE_ROUTER_LOG: false
+        STATIC_ROOT_PATH: ''
+        ENABLE_GZIP: false
+        LANDING_PAGE: 'home'
+      database:
+        DB_TYPE: mysql
+        HOST: 127.0.0.1:3306
+        NAME: gogs
+        USER: gogs
+        PASSWD: 'gogs'
+        SSL_MODE: 'disable'
+      security:  # comment to activate wizard
+        INSTALL_LOCK: true
+        SECRET_KEY: LwZQ0q4f1DYQKlZ
 
   pre_tasks:
-    - debug: msg="Pre tasks section"
+    - name: Display pre-task message
+      ansible.builtin.debug:
+        msg: "Pre tasks section"
 
-    - name: ANSIBLE PYTHON | install python 2
-      raw: test -e /usr/bin/python || (apt -qqy update && apt install -qy python-minimal)
-      become: yes
+    - name: ANSIBLE PYTHON | install python fallback if needed
+      ansible.builtin.raw: test -e /usr/bin/python3 || (apt -qqy update && apt install -qy python3-minimal)
+      become: true
+      changed_when: false
 
-    - name:  UNPRIVILEGED USERS | Get acl dependency (ansible unprivileged user operations magic)
-      apt: pkg="acl"
-      become: yes
+    - name: UNPRIVILEGED USERS | Get acl dependency (ansible unprivileged user operations magic)
+      ansible.builtin.apt:
+        pkg: acl
+      become: true
 
-    - name: gather facts
-      setup:
+    - name: Gather facts
+      ansible.builtin.setup:
 
     - name: Include environment related variables
-      include_vars: "{{ item }}"
+      ansible.builtin.include_vars: "{{ item }}"
       ignore_errors: true
       with_first_found:
-       - "{{env}}_vars.yml"
-       - "local_vars.yml"
-
+        - "{{ env }}_vars.yml"
+        - "local_vars.yml"
 
   roles:
-     - {
-         role: "sa-git"
-       }
-     - {
-         role: "sa-nginx"
-       }
-     - {
-         role: "sa-include",
-         include_file: "{{root_dir}}/demosite.yml"
-       }
-     - {
-        role: "sa-mysql",
-        option_harden_mysql: true,
-        mysql_root_user: root,
-        mysql_root_password: devroot,
-        mysql_databases: "{{gogs_mysql_databases}}",
-        mysql_users: "{{gogs_mysql_users}}"
-       }
-     - {
-         role: "sa-gogs",
-         gogs_app_ini: "{{gogs_custom_app_ini}}"
-       }
+    - role: "sa-git"
+    - role: "sa-nginx"
+    - role: "sa-include"
+      include_file: "{{ root_dir }}/demosite.yml"
+    - role: "sa-mysql"
+      option_harden_mysql: true
+      mysql_root_user: root
+      mysql_root_password: devroot
+      mysql_databases: "{{ gogs_mysql_databases }}"
+      mysql_users: "{{ gogs_mysql_users }}"
+    - role: "sa-gogs"
+      gogs_app_ini: "{{ gogs_custom_app_ini }}"
+
+  tasks:
+    - name: Display tasks message
+      ansible.builtin.debug:
+        msg: "Tasks section"

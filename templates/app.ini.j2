@@ -1,7 +1,7 @@
-{% for section, options in gogs_app_ini.iteritems() %}
+{% for section, options in gogs_app_ini.items() %}
 [{{ section }}]
 
-{% for key, value in options.iteritems() %}
+{% for key, value in options.items() %}
 {{ key }} = {{ value }}
 {% endfor %}
 

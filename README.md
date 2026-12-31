@@ -1,9 +1,22 @@
 sa-gogs
 =======
-[![Build Status](https://travis-ci.org/softasap/sa-gogs.svg?branch=master)](https://travis-ci.org/softasap/sa-gogs)
+[![CI](https://github.com/softasap/sa-gogs/actions/workflows/ci.yml/badge.svg)](https://github.com/softasap/sa-gogs/actions/workflows/ci.yml)
 
 
 Gogs - A painless self-hosted Git service.
+
+
+Version and platforms
+---------------------
+
+The role installs the upstream binary release from
+<https://github.com/gogs/gogs/releases>. The pinned version lives in
+`defaults/main.yml` (`gogs_version`, currently `0.14.4`, the latest upstream
+release published 2026-11-12). The `linux_amd64` build is statically linked
+(CGO_ENABLED=0), so it runs on glibc and musl alike. Service management
+follows the target init system: a systemd unit (Ubuntu/Debian/EL) or an
+OpenRC init script (Alpine). Molecule-tested platforms: Ubuntu 24.04, Debian
+13, Rocky Linux 9, Alpine 3.19 (libvirt) and Ubuntu 24.04/26.04 (docker).
 
 
 Example of use: check box-example

@@ -1,0 +1,5 @@
+---
+# molecule default vars for sa-gogs — intentionally light: the role's own
+# defaults (gogs_version pin, gogs_user, gogs_home, gogs_install_dir) are the
+# behavior under test; override gogs_* vars per host here if a scenario needs
+# different values.

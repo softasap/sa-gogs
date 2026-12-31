@@ -1,0 +1,17 @@
+[Unit]
+Description=Gogs - a painless self-hosted Git service
+After=network.target
+After=mariadb.service mysql.service mysqld.service postgresql.service memcached.service redis.service
+
+[Service]
+Type=simple
+User={{ gogs_user }}
+Group={{ gogs_group }}
+WorkingDirectory={{ gogs_install_dir }}
+ExecStart={{ gogs_install_dir }}/gogs web
+Restart=always
+RestartSec=2s
+Environment=USER={{ gogs_user }} HOME={{ gogs_home }}
+
+[Install]
+WantedBy=multi-user.target
