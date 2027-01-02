@@ -1,16 +1,36 @@
 ---
 # defaults file for sa-gogs
 
+role_dir: "{{ role_path }}"
 
-role_dir: "{{role_path}}"
+# Version pin of the upstream binary release
+# (https://github.com/gogs/gogs/releases). Bumped 0.10.18 -> 0.14.4 during
+# the 2026-12 boilerplate port (latest upstream release, published
+# 2026-11-12). The release asset naming changed with the org move
+# (gogits -> gogs): v0.14.4 ships gogs_v0.14.4_linux_amd64.tar.gz, a
+# statically-linked (CGO_ENABLED=0) amd64 binary — it runs on glibc AND
+# musl/Alpine. Upstream publishes no checksum files, so the download is
+# pinned by version URL only.
+gogs_version: "0.14.4"
 
-gogs_version: "0.10.18"
+# Service account running gogs. Its home directory holds the unpacked
+# distribution ({{ gogs_install_dir }}) and writable data dirs.
+gogs_user: git
+gogs_group: "{{ gogs_user }}"
 
-option_gogs_db: False # mysql, postgres
+gogs_home: "/home/{{ gogs_user }}"  # if overwritten - patch setup startup on your own
+# Directory the release tarball unpacks into (tarball has a top-level gogs/).
+gogs_install_dir: "{{ gogs_home }}/gogs"
+gogs_log_dir: "{{ gogs_home }}/gogs/log"
+
+# nologin shell path valid on Debian/Ubuntu (usrmerge) and EL9. Alpine
+# overrides this in tasks (busybox has no /usr/sbin/nologin).
+gogs_nologin_shell: /usr/sbin/nologin
+
+# Optional DB bootstrap (mysql, postgres). Currently informational only —
+# the role does not provision a database; wire one up separately (see
+# box-example/box.yml for the sa-mysql pattern).
+option_gogs_db: false
 gogs_db_name: gogs
 gogs_db_username: gogs
-gogs_db_password: gogs #! override
-
-gogs_user: git
-gogs_home: "/home/{{gogs_user}}" # if overwritten - patch setup startup on your own
-gogs_log_dir: "{{ gogs_home }}/gogs/log"
+gogs_db_password: gogs  # override with a real password

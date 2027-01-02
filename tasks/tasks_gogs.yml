@@ -1,100 +1,165 @@
 ---
-  - name: GOGS | Check if is present
-    command: test -x /usr/local/bin/gogs
-    ignore_errors: yes
-    changed_when: False
-    register: gogs_present
-    tags:
-      - gogs
+# Gogs is installed from the upstream binary release (github.com/gogs/gogs).
+# The linux_amd64 build is statically linked (CGO_ENABLED=0), so the same
+# artifact runs on glibc (Ubuntu/Debian/Rocky) and musl (Alpine) alike.
+# Service management follows ansible_service_mgr: systemd unit for the
+# systemd platforms, OpenRC init script for Alpine.
 
-  - name: GOGS | Install dependencies
-    apt:
-      pkg:
-       - unzip
-      state: present
-    when: gogs_present is failed
-    become: yes
-    tags:
-      - gogs
+- name: GOGS | Check if binary is present
+  ansible.builtin.stat:
+    path: "{{ gogs_install_dir }}/gogs"
+  register: gogs_present
+  tags:
+    - gogs
 
-  - name: GOGS | Add gogs user
-    user: name="{{ gogs_user }}" shell="/bin/false" home="{{ gogs_home }}"
-    when: gogs_present is failed
-    become: yes
-    tags:
-      - gogs
+- name: GOGS | Create gogs group
+  ansible.builtin.group:
+    name: "{{ gogs_group }}"
+    state: present
+  become: true
+  tags:
+    - gogs
 
-  - name: GOGS | Download distribution
-    get_url: url="https://github.com/gogits/gogs/releases/download/v{{ gogs_version | default('0.10.18') }}/linux_amd64.zip" dest="{{ gogs_home }}/gogs.zip"
-    when: gogs_present is failed
-    become: yes
-    tags:
-      - gogs
+- name: GOGS | Create gogs user
+  ansible.builtin.user:
+    name: "{{ gogs_user }}"
+    group: "{{ gogs_group }}"
+    comment: "Gogs user"
+    shell: "{{ '/sbin/nologin' if ansible_os_family == 'Alpine' else gogs_nologin_shell }}"
+    home: "{{ gogs_home }}"
+    createhome: true
+  become: true
+  tags:
+    - gogs
 
-  - name: GOGS | Unpack distribution
-    unarchive: src="{{ gogs_home }}/gogs.zip" dest="{{ gogs_home }}" owner="{{ gogs_user }}" copy=no
-    when: gogs_present is failed
-    become: yes
-    tags:
-      - gogs
+- name: GOGS | Create installation directory
+  ansible.builtin.file:
+    path: "{{ gogs_home }}"
+    state: directory
+    owner: "{{ gogs_user }}"
+    group: "{{ gogs_group }}"
+    mode: "0755"
+  become: true
+  when: not gogs_present.stat.exists
+  tags:
+    - gogs
 
-  - name: GOGS | Make gogs binary executable
-    file:  path="{{ gogs_home }}//gogs/gogs" mode=0755
-    when: gogs_present is failed
-    become: yes
-    tags:
-      - gogs
+- name: GOGS | Download distribution
+  ansible.builtin.get_url:
+    url: "https://github.com/gogs/gogs/releases/download/v{{ gogs_version }}/gogs_v{{ gogs_version }}_linux_amd64.tar.gz"
+    dest: "{{ gogs_home }}/gogs.tar.gz"
+    mode: "0644"
+  become: true
+  when: not gogs_present.stat.exists
+  tags:
+    - gogs
 
-  - name: GOGS |  Symlink gogs binary
-    file: src="{{ gogs_home }}/gogs/gogs" dest="/usr/local/bin/gogs" state=link
-    when: gogs_present is failed
-    become: yes
-    tags:
-      - gogs
+- name: GOGS | Unpack distribution
+  ansible.builtin.unarchive:
+    src: "{{ gogs_home }}/gogs.tar.gz"
+    dest: "{{ gogs_home }}"
+    remote_src: true
+    owner: "{{ gogs_user }}"
+    group: "{{ gogs_group }}"
+  become: true
+  when: not gogs_present.stat.exists
+  tags:
+    - gogs
 
-  - name: GOGS |  Template upstart
-    copy: src="{{ gogs_home }}/gogs/scripts/init/{{ ansible_os_family | lower }}/gogs" dest="/etc/init.d/gogs" remote_src=True mode=0755
-    when: gogs_present is failed and upstart_system == "upstart"
-    become: yes
-    tags:
-      - gogs
+- name: GOGS | Make gogs binary executable
+  ansible.builtin.file:
+    path: "{{ gogs_install_dir }}/gogs"
+    mode: "0755"
+  become: true
+  when: not gogs_present.stat.exists
+  tags:
+    - gogs
 
-  - name: GOGS |  Template systemd
-    copy: src="{{ gogs_home }}/gogs/scripts/systemd/gogs.service" dest="/etc/systemd/system/gogs.service" remote_src=True owner="root" group="root"
-    when: gogs_present is failed and upstart_system == "systemd"
-    become: yes
-    tags:
-      - gogs
+- name: GOGS | Symlink gogs binary onto PATH
+  ansible.builtin.file:
+    src: "{{ gogs_install_dir }}/gogs"
+    dest: /usr/local/bin/gogs
+    state: link
+  become: true
+  when: not gogs_present.stat.exists
+  tags:
+    - gogs
 
-  - name: GOGS | Configure logs
-    file: path="{{ gogs_log_dir }}" state=directory owner="{{ gogs_user }}"  group="{{ gogs_user }}" mode=0755
-    when: gogs_present is failed
-    become: yes
-    tags:
-      - gogs
+- name: GOGS | Configure logs directory
+  ansible.builtin.file:
+    path: "{{ gogs_log_dir }}"
+    state: directory
+    owner: "{{ gogs_user }}"
+    group: "{{ gogs_group }}"
+    mode: "0755"
+  become: true
+  tags:
+    - gogs
 
-  - name: GOGS | Configure config folder
-    file: state=directory path='{{ gogs_home }}/gogs/custom/conf' owner='{{ gogs_user }}' group='{{ gogs_user }}'  mode=0755
-    when: gogs_app_ini is defined
-    become: yes
-    tags:
-      - gogs
+- name: GOGS | Configure custom config folder
+  ansible.builtin.file:
+    path: "{{ gogs_install_dir }}/custom/conf"
+    state: directory
+    owner: "{{ gogs_user }}"
+    group: "{{ gogs_group }}"
+    mode: "0755"
+  become: true
+  when: gogs_app_ini is defined
+  tags:
+    - gogs
 
-#  - debug: var="gogs_app_ini"
+- name: GOGS | Configure app.ini
+  ansible.builtin.template:
+    src: "{{ role_dir }}/templates/app.ini.j2"
+    dest: "{{ gogs_install_dir }}/custom/conf/app.ini"
+    owner: "{{ gogs_user }}"
+    group: "{{ gogs_group }}"
+    mode: "0644"
+  become: true
+  when: gogs_app_ini is defined
+  tags:
+    - gogs
 
-  - name: GOGS | configure app.ini
-    template: src='{{ role_dir }}/templates/app.ini.j2' dest='{{ gogs_home }}/gogs/custom/conf/app.ini' owner='{{ gogs_user }}' group='{{ gogs_user }}' mode=0644
-    when: gogs_app_ini is defined
-    become: yes
-    tags:
-      - gogs
+- name: GOGS | Install systemd service unit
+  ansible.builtin.template:
+    src: "templates/gogs.service.j2"
+    dest: /etc/systemd/system/gogs.service
+    mode: "0644"
+  when: ansible_service_mgr == "systemd"
+  become: true
+  tags:
+    - gogs
 
-  - name: GOGS | start and enable service
-    service: name=gogs state=started enabled=yes
-    when: docker_test is not defined
-    become: yes
-    tags:
-      - gogs
+- name: GOGS | Install OpenRC init script (Alpine)
+  ansible.builtin.template:
+    src: "templates/gogs.openrc.j2"
+    dest: /etc/init.d/gogs
+    mode: "0755"
+  when: ansible_service_mgr == "openrc"
+  become: true
+  tags:
+    - gogs
 
+# Restart is inline (not a handler): role handlers are not reachable via
+# notify from include_role flows in the molecule scenarios (sa-docker
+# precedent), and the service must be up before verify's GOLD endpoint check.
+- name: GOGS | Start and enable gogs service (systemd)
+  ansible.builtin.systemd:
+    name: gogs
+    state: started
+    enabled: true
+    daemon_reload: true
+  when: ansible_service_mgr == "systemd"
+  become: true
+  tags:
+    - gogs
 
-  - debug: msg="IMPORTANT - for initial install first registered user will be root"
+- name: GOGS | Start and enable gogs service (OpenRC)
+  ansible.builtin.service:
+    name: gogs
+    state: started
+    enabled: true
+  when: ansible_service_mgr == "openrc"
+  become: true
+  tags:
+    - gogs

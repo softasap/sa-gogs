@@ -1,0 +1,39 @@
+---
+# RULE: no play-level become. The role must never inherit global root —
+# role tasks declare become: true individually where they need it.
+# Gogs installs a downloaded binary (no distro packages), so no apt-refresh
+# pre-task is needed; the cloud-init settle guards against fresh-box
+# self-reboot (seen on generic/rocky9).
+- name: Converge
+  hosts: all
+
+  pre_tasks:
+    - name: Display role under test
+      ansible.builtin.debug:
+        var: role_under_test
+
+    - name: Pre tasks debug
+      ansible.builtin.debug:
+        msg: "Pre tasks section for {{ ansible_host }}"
+
+    - name: Set default facts
+      ansible.builtin.set_fact:
+        remote_ip_address: "{{ ansible_host }}"
+
+    - name: Include default vars
+      ansible.builtin.include_vars:
+        file: "vars/molecule_vars.yml"
+
+    # fresh generic boxes (seen on generic/rocky9) self-reboot mid-run when
+    # converge collides with first-boot background activity. rc 124 = still
+    # running after 300s: FAIL — rc 127 (no cloud-init, e.g. alpine) passes.
+    - name: Wait for cloud-init to settle on freshly created boxes
+      ansible.builtin.shell: timeout 300 cloud-init status --wait
+      changed_when: false
+      register: cloud_init_settle
+      failed_when: cloud_init_settle.rc == 124
+
+  tasks:
+    - name: Apply role under test
+      ansible.builtin.include_role:
+        name: "{{ role_under_test }}"

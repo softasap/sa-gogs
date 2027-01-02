@@ -1,0 +1,78 @@
+---
+# Verify sa-gogs (docker scenario): same checks as the default scenario —
+# the safe cgroup recipe gives the container working systemd, so the gogs
+# service runs here too and the GOLD HTTP round-trip is unguarded.
+- name: Verify gogs installation (docker)
+  hosts: all
+  gather_facts: true
+  become: true
+  vars:
+    # verify is a separate play — role defaults AND role vars are NOT loaded
+    # here (see sa-redis verify-var-precedence lesson), hence these repeat
+    # the role defaults from defaults/main.yml. Keep the two in sync.
+    gogs_version: "0.14.4"
+    gogs_install_dir: /home/git/gogs
+    gogs_bind_address: 127.0.0.1
+    gogs_bind_port: 3000
+  tasks:
+    - name: Verify | Display role under test
+      ansible.builtin.debug:
+        var: role_under_test
+
+    - name: Verify | Display expected gogs version for this run
+      ansible.builtin.debug:
+        msg: "expecting gogs {{ gogs_version }} at {{ gogs_install_dir }}/gogs"
+
+    - name: Verify | Stat gogs binary
+      ansible.builtin.stat:
+        path: "{{ gogs_install_dir }}/gogs"
+      register: gogs_binary
+
+    - name: Verify | Assert gogs binary is present and executable
+      ansible.builtin.assert:
+        that:
+          - gogs_binary.stat.exists
+          - gogs_binary.stat.executable
+        fail_msg: "{{ gogs_install_dir }}/gogs missing or not executable"
+        success_msg: "gogs binary present at {{ gogs_install_dir }}/gogs"
+
+    - name: Verify | Run gogs --version (absolute path)
+      ansible.builtin.command: "{{ gogs_install_dir }}/gogs --version"
+      changed_when: false
+      register: gogs_version_out
+
+    - name: Verify | Report observed gogs version
+      ansible.builtin.debug:
+        msg: "observed {{ gogs_version_out.stdout }}"
+
+    - name: Verify | Assert gogs binary version matches the pin
+      ansible.builtin.assert:
+        that:
+          - gogs_version_out.stdout | regex_search('[0-9]+\.[0-9]+\.[0-9]+') == gogs_version
+        fail_msg: "gogs --version reports '{{ gogs_version_out.stdout }}' but pin is {{ gogs_version }}"
+        success_msg: "gogs binary version matches pin {{ gogs_version }}"
+
+    - name: Verify | Collect service facts
+      ansible.builtin.service_facts:
+
+    - name: Verify | Assert gogs service is running (systemd)
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.services['gogs.service'].state == 'running'
+        fail_msg: "gogs.service is not running (state: {{ ansible_facts.services['gogs.service'].state | default('unknown') }})"
+        success_msg: "gogs.service running"
+      when: ansible_service_mgr == "systemd"
+
+    # --- GOLD: gogs actually serves its web UI over HTTP ---
+    - name: Verify | GOLD round-trip gogs HTTP endpoint
+      ansible.builtin.uri:
+        url: "http://{{ gogs_bind_address }}:{{ gogs_bind_port }}/install"
+        status_code: 200
+      register: gogs_http
+      retries: 12
+      delay: 5
+      until: gogs_http is not failed
+
+    - name: Verify | Report gold round-trip result
+      ansible.builtin.debug:
+        msg: "GOLD ok: gogs answered HTTP {{ gogs_http.status }} on {{ gogs_bind_address }}:{{ gogs_bind_port }}"

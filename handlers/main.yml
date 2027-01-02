@@ -1,2 +1,5 @@
 ---
 # handlers file for sa-gogs
+# (service restart is deliberately inline in tasks_gogs.yml, not a handler —
+# role handlers are not reachable via notify from include_role flows in the
+# molecule scenarios; see the restart task comment there.)

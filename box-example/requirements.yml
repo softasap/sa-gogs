@@ -1,0 +1,16 @@
+roles:
+  - name: softasap.sa-git
+    src: https://github.com/softasap/sa-git.git
+    version: master
+  - name: softasap.sa-nginx
+    src: https://github.com/softasap/sa-nginx.git
+    version: master
+  - name: softasap.sa-include
+    src: https://github.com/softasap/sa-include.git
+    version: master
+  - name: softasap.sa-mysql
+    src: https://github.com/softasap/sa-mysql.git
+    version: master
+  - name: softasap.sa-gogs
+    src: https://github.com/softasap/sa-gogs.git
+    version: master
