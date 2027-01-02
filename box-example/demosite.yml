@@ -1,23 +1,27 @@
 ---
-  - name: Nginx | configure web startup
-    template: src="{{root_dir}}/templates/nginx/site.conf.j2" dest="/etc/nginx/sites-available/{{custom_demo_domain}}"
-    become: yes
-    tags:
-      - create
-      - update
+# Nginx site configuration for the gogs demo (included via sa-include from
+# box.yml). Reverse-proxies the gogs web UI on port 3000.
+- name: Nginx | configure web startup
+  ansible.builtin.template:
+    src: "{{ root_dir }}/templates/nginx/site.conf.j2"
+    dest: "/etc/nginx/sites-available/{{ custom_demo_domain }}"
+  become: true
+  tags:
+    - create
+    - update
 
+- name: Nginx | Enable sites
+  ansible.builtin.command: ln -fs /etc/nginx/sites-available/{{ custom_demo_domain }} /etc/nginx/sites-enabled/{{ custom_demo_domain }} creates=/etc/nginx/sites-enabled/{{ custom_demo_domain }}
+  become: true
+  tags:
+    - create
+    - update
 
-  - name: Nginx | Enable sites
-    command: ln -fs /etc/nginx/sites-available/{{custom_demo_domain}} /etc/nginx/sites-enabled/{{custom_demo_domain}} creates=/etc/nginx/sites-enabled/{{custom_demo_domain}}
-    become: yes
-    tags:
-      - create
-      - update
-
-  - name: Nginx | Restart
-    service: name="nginx" state=restarted
-    become: yes
-    tags:
-      - create
-      - update
-
+- name: Nginx | Restart
+  ansible.builtin.service:
+    name: nginx
+    state: restarted
+  become: true
+  tags:
+    - create
+    - update

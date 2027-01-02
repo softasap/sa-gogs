@@ -1,0 +1,15 @@
+#!/sbin/openrc-run
+
+name="gogs"
+description="Gogs - a painless self-hosted Git service"
+
+command="{{ gogs_install_dir }}/gogs"
+command_args="web"
+command_user="{{ gogs_user }}"
+command_background="true"
+pidfile="/run/${RC_SVCNAME}.pid"
+directory="{{ gogs_install_dir }}"
+
+depend() {
+    need net
+}
